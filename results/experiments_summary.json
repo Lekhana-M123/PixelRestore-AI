@@ -1,0 +1,241 @@
+{
+  "noise_sweep_levels": [
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8
+  ],
+  "num_test_images_sweep": 10000,
+  "num_test_images_regime": 2500,
+  "sweep_results": [
+    {
+      "noise_factor": 0.1,
+      "noisy_mse": 0.005431555158039555,
+      "reconstructed_mse": 0.0030102946540282575,
+      "mse_reduction_pct": 44.577665761664065,
+      "noisy_psnr": 22.66346316693681,
+      "reconstructed_psnr": 25.622750150485466,
+      "psnr_gain_db": 2.9592869835486546,
+      "noisy_ssim": 0.6967170044748431,
+      "reconstructed_ssim": 0.9583957310515451,
+      "ssim_gain": 0.261678726576702
+    },
+    {
+      "noise_factor": 0.2,
+      "noisy_mse": 0.021213134281430394,
+      "reconstructed_mse": 0.003624718491162639,
+      "mse_reduction_pct": 82.91285746333274,
+      "noisy_psnr": 16.74647965973282,
+      "reconstructed_psnr": 24.776338731410707,
+      "psnr_gain_db": 8.029859071677887,
+      "noisy_ssim": 0.6125596846667277,
+      "reconstructed_ssim": 0.9503834618958468,
+      "ssim_gain": 0.33782377722911905
+    },
+    {
+      "noise_factor": 0.3,
+      "noisy_mse": 0.046623032113909724,
+      "reconstructed_mse": 0.004755487799370894,
+      "mse_reduction_pct": 89.8001318581077,
+      "noisy_psnr": 13.326551809447434,
+      "reconstructed_psnr": 23.571622500063615,
+      "psnr_gain_db": 10.245070690616181,
+      "noisy_ssim": 0.5280508977051679,
+      "reconstructed_ssim": 0.9366180697985277,
+      "ssim_gain": 0.4085671720933598
+    },
+    {
+      "noise_factor": 0.4,
+      "noisy_mse": 0.07973168367519974,
+      "reconstructed_mse": 0.00672528968678671,
+      "mse_reduction_pct": 91.56509761642148,
+      "noisy_psnr": 10.995142347302293,
+      "reconstructed_psnr": 22.05248986155605,
+      "psnr_gain_db": 11.057347514253758,
+      "noisy_ssim": 0.44574964181561083,
+      "reconstructed_ssim": 0.9105775460819019,
+      "ssim_gain": 0.46482790426629106
+    },
+    {
+      "noise_factor": 0.5,
+      "noisy_mse": 0.11557898004725575,
+      "reconstructed_mse": 0.010292970451316797,
+      "mse_reduction_pct": 91.09442699086944,
+      "noisy_psnr": 9.381388012383868,
+      "reconstructed_psnr": 20.187545128655888,
+      "psnr_gain_db": 10.80615711627202,
+      "noisy_ssim": 0.37500517040239384,
+      "reconstructed_ssim": 0.8482577182736615,
+      "ssim_gain": 0.47325254787126764
+    },
+    {
+      "noise_factor": 0.6,
+      "noisy_mse": 0.15026923542171716,
+      "reconstructed_mse": 0.016758438191504684,
+      "mse_reduction_pct": 88.84772512186301,
+      "noisy_psnr": 8.240267327458252,
+      "reconstructed_psnr": 18.01991382535961,
+      "psnr_gain_db": 9.779646497901357,
+      "noisy_ssim": 0.31760734838658217,
+      "reconstructed_ssim": 0.7417192692365429,
+      "ssim_gain": 0.4241119208499607
+    },
+    {
+      "noise_factor": 0.7,
+      "noisy_mse": 0.1814360349148512,
+      "reconstructed_mse": 0.026423252877569758,
+      "mse_reduction_pct": 85.43660145021892,
+      "noisy_psnr": 7.420612293940098,
+      "reconstructed_psnr": 15.98562264482829,
+      "psnr_gain_db": 8.56501035088819,
+      "noisy_ssim": 0.27246129651434176,
+      "reconstructed_ssim": 0.6299041085835092,
+      "ssim_gain": 0.35744281206916745
+    },
+    {
+      "noise_factor": 0.8,
+      "noisy_mse": 0.20863495281338693,
+      "reconstructed_mse": 0.037973618153575806,
+      "mse_reduction_pct": 81.79901419128882,
+      "noisy_psnr": 6.813417102451853,
+      "reconstructed_psnr": 14.362451937549602,
+      "psnr_gain_db": 7.54903483509775,
+      "noisy_ssim": 0.23727873981990283,
+      "reconstructed_ssim": 0.539133670292755,
+      "ssim_gain": 0.3018549304728522
+    }
+  ],
+  "regime_results": [
+    {
+      "train_noise_factor": 0.2,
+      "test_noise_factor": 0.2,
+      "noisy_mse": 0.021185034000873567,
+      "reconstructed_mse": 0.0035146316474303605,
+      "noisy_psnr": 16.752306070435168,
+      "reconstructed_psnr": 24.87816799428362,
+      "noisy_ssim": 0.5948977959912484,
+      "reconstructed_ssim": 0.9198920947822353
+    },
+    {
+      "train_noise_factor": 0.4,
+      "test_noise_factor": 0.2,
+      "noisy_mse": 0.021185034000873567,
+      "reconstructed_mse": 0.003673921249061823,
+      "noisy_psnr": 16.752306070435168,
+      "reconstructed_psnr": 24.715913211689664,
+      "noisy_ssim": 0.5948977959912484,
+      "reconstructed_ssim": 0.9477549485842581
+    },
+    {
+      "train_noise_factor": 0.6,
+      "test_noise_factor": 0.2,
+      "noisy_mse": 0.021185034000873567,
+      "reconstructed_mse": 0.006886348134325817,
+      "noisy_psnr": 16.752306070435168,
+      "reconstructed_psnr": 22.08705177910534,
+      "noisy_ssim": 0.5948977959912484,
+      "reconstructed_ssim": 0.8907234481801901
+    },
+    {
+      "train_noise_factor": 0.2,
+      "test_noise_factor": 0.4,
+      "noisy_mse": 0.07989762853980065,
+      "reconstructed_mse": 0.012300865358859301,
+      "noisy_psnr": 10.986070992165125,
+      "reconstructed_psnr": 19.249917891155665,
+      "noisy_ssim": 0.4283806374790348,
+      "reconstructed_ssim": 0.6558251382403137
+    },
+    {
+      "train_noise_factor": 0.4,
+      "test_noise_factor": 0.4,
+      "noisy_mse": 0.07989762853980065,
+      "reconstructed_mse": 0.006758686128910631,
+      "noisy_psnr": 10.986070992165125,
+      "reconstructed_psnr": 22.04776346901354,
+      "noisy_ssim": 0.4283806374790348,
+      "reconstructed_ssim": 0.9052442612542377
+    },
+    {
+      "train_noise_factor": 0.6,
+      "test_noise_factor": 0.4,
+      "noisy_mse": 0.07989762853980065,
+      "reconstructed_mse": 0.009647861248860136,
+      "noisy_psnr": 10.986070992165125,
+      "reconstructed_psnr": 20.5762554044503,
+      "noisy_ssim": 0.4283806374790348,
+      "reconstructed_ssim": 0.8529468778623186
+    },
+    {
+      "train_noise_factor": 0.2,
+      "test_noise_factor": 0.6,
+      "noisy_mse": 0.14987380220592023,
+      "reconstructed_mse": 0.03747511274963617,
+      "noisy_psnr": 8.25140145600659,
+      "reconstructed_psnr": 14.337048762759162,
+      "noisy_ssim": 0.30423230615807034,
+      "reconstructed_ssim": 0.49091029197609676
+    },
+    {
+      "train_noise_factor": 0.4,
+      "test_noise_factor": 0.6,
+      "noisy_mse": 0.14987380220592023,
+      "reconstructed_mse": 0.016544696225691588,
+      "noisy_psnr": 8.25140145600659,
+      "reconstructed_psnr": 18.092231424105968,
+      "noisy_ssim": 0.30423230615807034,
+      "reconstructed_ssim": 0.729580013429331
+    },
+    {
+      "train_noise_factor": 0.6,
+      "test_noise_factor": 0.6,
+      "noisy_mse": 0.14987380220592023,
+      "reconstructed_mse": 0.015362153491657227,
+      "noisy_psnr": 8.25140145600659,
+      "reconstructed_psnr": 18.52628133741568,
+      "noisy_ssim": 0.30423230615807034,
+      "reconstructed_ssim": 0.7699200245324209
+    },
+    {
+      "train_noise_factor": 0.2,
+      "test_noise_factor": 0.8,
+      "noisy_mse": 0.20910543487071992,
+      "reconstructed_mse": 0.0647352843478322,
+      "noisy_psnr": 6.803427936873765,
+      "reconstructed_psnr": 11.93478039473399,
+      "noisy_ssim": 0.2243957924500049,
+      "reconstructed_ssim": 0.37851623808600227
+    },
+    {
+      "train_noise_factor": 0.4,
+      "test_noise_factor": 0.8,
+      "noisy_mse": 0.20910543487071992,
+      "reconstructed_mse": 0.038479792306944725,
+      "noisy_psnr": 6.803427936873765,
+      "reconstructed_psnr": 14.297961679167125,
+      "noisy_ssim": 0.2243957924500049,
+      "reconstructed_ssim": 0.5159505539069867
+    },
+    {
+      "train_noise_factor": 0.6,
+      "test_noise_factor": 0.8,
+      "noisy_mse": 0.20910543487071992,
+      "reconstructed_mse": 0.024332105736620726,
+      "noisy_psnr": 6.803427936873765,
+      "reconstructed_psnr": 16.44873687755763,
+      "noisy_ssim": 0.2243957924500049,
+      "reconstructed_ssim": 0.6366677982295093
+    }
+  ],
+  "artifacts": {
+    "noise_level_metrics_csv": "E:\\B1_Project\\results\\noise_level_metrics.csv",
+    "noise_level_curves_png": "E:\\B1_Project\\results\\noise_level_curves.png",
+    "noise_level_progression_grid_png": "E:\\B1_Project\\results\\noise_level_progression_grid.png",
+    "training_intensity_comparison_csv": "E:\\B1_Project\\results\\training_intensity_comparison.csv",
+    "training_intensity_comparison_png": "E:\\B1_Project\\results\\training_intensity_comparison.png"
+  }
+}

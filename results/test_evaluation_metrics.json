@@ -1,0 +1,36 @@
+{
+  "model_path": "E:\\B1_Project\\models\\denoising_autoencoder.keras",
+  "noise_factor": 0.4,
+  "seed": 42,
+  "num_test_images": 10000,
+  "noisy_baseline": {
+    "mse": 0.07952180007472634,
+    "mse_std": 0.005849495179545165,
+    "psnr": 11.00691273502656,
+    "psnr_std": 0.32018945241120256,
+    "ssim": 0.446514262780729,
+    "ssim_std": 0.09641399158360767,
+    "num_samples": 10000
+  },
+  "reconstructed": {
+    "mse": 0.006698307086800924,
+    "mse_std": 0.002505290006446911,
+    "psnr": 22.07580532618476,
+    "psnr_std": 1.7954548366358052,
+    "ssim": 0.911112069417947,
+    "ssim_std": 0.03308253326549187,
+    "num_samples": 10000
+  },
+  "improvement": {
+    "mse_reduction": 0.07282349298792541,
+    "mse_reduction_pct": 91.5767662697442,
+    "psnr_gain_db": 11.0688925911582,
+    "ssim_gain": 0.464597806637218
+  },
+  "artifacts": {
+    "sample_reconstructions": "E:\\B1_Project\\results\\sample_reconstructions.png",
+    "metric_distributions": "E:\\B1_Project\\results\\metric_distributions.png",
+    "per_digit_metrics_plot": "E:\\B1_Project\\results\\per_digit_metrics.png",
+    "per_digit_metrics_csv": "E:\\B1_Project\\results\\per_digit_metrics.csv"
+  }
+}
