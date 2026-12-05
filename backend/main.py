@@ -450,6 +450,8 @@ def _performance_distributions(sample_limit: int) -> dict[str, Any]:
     restored = _predict(noisy)
     _, noisy_values = compute_dataset_metrics(clean, noisy)
     _, restored_values = compute_dataset_metrics(clean, restored)
+    del noisy, restored
+    gc.collect()
     return {
         "sample_count": len(clean),
         "values": [
