@@ -202,3 +202,39 @@ def test_training_job_endpoint_reports_progress_and_completion(
     assert reloaded_model is not cached_model
     assert get_model() is reloaded_model
     assert _predict(np.zeros((1, 28, 28, 1), dtype=np.float32)).shape == (1, 28, 28, 1)
+
+
+def test_training_disabled_on_render_preserves_model_and_inference(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.delenv("ALLOW_TRAINING", raising=False)
+
+    bootstrap_response = client.get("/api/bootstrap")
+    assert bootstrap_response.status_code == 200
+    bootstrap_data = bootstrap_response.json()
+    assert bootstrap_data["training_enabled"] is False
+    assert bootstrap_data["training_notice"]
+
+    training_response = client.post(
+        "/api/training",
+        json={"epochs": 8, "train_samples": 27000},
+    )
+    assert training_response.status_code == 503
+    assert "disabled" in training_response.json()["detail"].lower()
+
+    health_response = client.get("/api/health")
+    assert health_response.status_code == 200
+    assert health_response.json()["model_loaded"] is True
+
+    reconstruct_response = client.post(
+        "/api/reconstruct",
+        json={"index": 0, "sigma": 0.4, "digit_filter": None},
+    )
+    assert reconstruct_response.status_code == 200
+    assert reconstruct_response.json()["index"] == 0
+
+    monkeypatch.setenv("ALLOW_TRAINING", "false")
+    explicit_disabled = client.post("/api/training", json={"epochs": 1, "train_samples": 10000})
+    assert explicit_disabled.status_code == 503

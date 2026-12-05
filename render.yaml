@@ -8,3 +8,5 @@ services:
     envVars:
       - key: CUDA_VISIBLE_DEVICES
         value: "-1"
+      - key: ALLOW_TRAINING
+        value: "false"

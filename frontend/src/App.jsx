@@ -566,7 +566,7 @@ function ArchitectureFlow() {
   );
 }
 
-function TrainingForm({ onModelUpdated }) {
+function TrainingForm({ trainingEnabled = true, trainingNotice = "", onModelUpdated }) {
   const [settings, setSettings] = useState({
     epochs: 8,
     batch_size: 128,
@@ -578,6 +578,7 @@ function TrainingForm({ onModelUpdated }) {
   const [jobId, setJobId] = useState("");
   const [job, setJob] = useState(null);
   const [error, setError] = useState("");
+  const isRunning = Boolean(job && ["queued", "running"].includes(job.status));
 
   useEffect(() => {
     if (!jobId || !job || !["queued", "running"].includes(job.status)) return undefined;
@@ -592,7 +593,11 @@ function TrainingForm({ onModelUpdated }) {
         }
         if (active) setJob(current);
       } catch (pollError) {
-        if (active) setError(pollError.message);
+        if (active) {
+          setJobId("");
+          setJob(null);
+          setError(pollError.message || "Training status could not be retrieved.");
+        }
       }
     };
     poll();
@@ -605,13 +610,20 @@ function TrainingForm({ onModelUpdated }) {
 
   async function submitTraining(event) {
     event.preventDefault();
+    if (!trainingEnabled || isRunning) return;
     setError("");
+    setJobId("");
     setJob(null);
     try {
       const started = await startTraining(settings);
+      if (!started?.job_id) {
+        throw new Error("The server did not return a valid training job ID.");
+      }
       setJobId(started.job_id);
       setJob({ status: started.status, progress: 0, epoch: 0, total_epochs: settings.epochs });
     } catch (requestError) {
+      setJobId("");
+      setJob(null);
       setError(requestError.message);
     }
   }
@@ -621,39 +633,52 @@ function TrainingForm({ onModelUpdated }) {
     <>
       <div className="section-divider" />
       <h2 className="subsection-title">Train Custom Model Checkpoint</h2>
+      {!trainingEnabled && (
+        <div className="info-notice" role="status">
+          <strong>Interactive training is unavailable on this deployment.</strong>
+          <span>
+            {trainingNotice ||
+              "The pre-trained CDAE model and saved evaluation results remain active for all reconstructions and benchmarks. Run custom training locally with `python -m src.train`."}
+          </span>
+        </div>
+      )}
       <form className="training-form" onSubmit={submitTraining}>
         <label className="field-control">
           <span>Epochs</span>
-          <input max="50" min="1" onChange={(event) => setSettings({ ...settings, epochs: Number(event.target.value) })} type="number" value={settings.epochs} />
+          <input disabled={!trainingEnabled || isRunning} max="50" min="1" onChange={(event) => setSettings({ ...settings, epochs: Number(event.target.value) })} type="number" value={settings.epochs} />
         </label>
         <label className="field-control">
           <span>Batch Size</span>
-          <select onChange={(event) => setSettings({ ...settings, batch_size: Number(event.target.value) })} value={settings.batch_size}>
+          <select disabled={!trainingEnabled || isRunning} onChange={(event) => setSettings({ ...settings, batch_size: Number(event.target.value) })} value={settings.batch_size}>
             {[64, 128, 256].map((value) => <option key={value}>{value}</option>)}
           </select>
         </label>
         <label className="field-control">
           <span>Learning Rate</span>
-          <select onChange={(event) => setSettings({ ...settings, learning_rate: Number(event.target.value) })} value={settings.learning_rate}>
+          <select disabled={!trainingEnabled || isRunning} onChange={(event) => setSettings({ ...settings, learning_rate: Number(event.target.value) })} value={settings.learning_rate}>
             {[[0.0001, "0.0001"], [0.0005, "0.0005"], [0.001, "0.001"], [0.002, "0.002"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
         <label className="field-control">
           <span>Training Noise (σ): {settings.noise_factor.toFixed(2)}</span>
-          <input max="0.8" min="0.1" onChange={(event) => setSettings({ ...settings, noise_factor: Number(event.target.value) })} step="0.05" type="range" value={settings.noise_factor} />
+          <input disabled={!trainingEnabled || isRunning} max="0.8" min="0.1" onChange={(event) => setSettings({ ...settings, noise_factor: Number(event.target.value) })} step="0.05" type="range" value={settings.noise_factor} />
         </label>
         <label className="field-control">
           <span>Training Samples</span>
-          <select onChange={(event) => setSettings({ ...settings, train_samples: Number(event.target.value) })} value={settings.train_samples}>
+          <select disabled={!trainingEnabled || isRunning} onChange={(event) => setSettings({ ...settings, train_samples: Number(event.target.value) })} value={settings.train_samples}>
             {[54000, 27000, 10000].map((value) => <option key={value} value={value}>{value.toLocaleString()}</option>)}
           </select>
         </label>
         <label className="checkbox-field">
-          <input checked={settings.overwrite_default} onChange={(event) => setSettings({ ...settings, overwrite_default: event.target.checked })} type="checkbox" />
+          <input checked={settings.overwrite_default} disabled={!trainingEnabled || isRunning} onChange={(event) => setSettings({ ...settings, overwrite_default: event.target.checked })} type="checkbox" />
           <span>Update primary active model checkpoint</span>
         </label>
-        <button className="button primary train-button" disabled={job && ["queued", "running"].includes(job.status)} type="submit">
-          {job && ["queued", "running"].includes(job.status) ? "Training in progress…" : "Start Model Training"}
+        <button className="button primary train-button" disabled={!trainingEnabled || isRunning} type="submit">
+          {!trainingEnabled
+            ? "Training Unavailable on Deployment"
+            : isRunning
+              ? "Training in progress…"
+              : "Start Model Training"}
         </button>
       </form>
       <ErrorNotice message={error || (job?.status === "failed" ? job.error : "")} />
@@ -691,7 +716,7 @@ function TrainingForm({ onModelUpdated }) {
   );
 }
 
-function ModelLabPage({ model, onModelUpdated }) {
+function ModelLabPage({ model, trainingEnabled, trainingNotice, onModelUpdated }) {
   const history = model.training;
   const trainHistory = history.history;
   const epochs = trainHistory.loss.map((value, index) => ({
@@ -751,7 +776,11 @@ function ModelLabPage({ model, onModelUpdated }) {
           />
         </div>
       </details>
-      <TrainingForm onModelUpdated={onModelUpdated} />
+      <TrainingForm
+        onModelUpdated={onModelUpdated}
+        trainingEnabled={trainingEnabled}
+        trainingNotice={trainingNotice}
+      />
     </>
   );
 }
@@ -1226,7 +1255,14 @@ function App() {
         page = <ReconstructionPage labels={data.test_labels} />;
         break;
       case "Model Lab":
-        page = <ModelLabPage model={data.model} onModelUpdated={onModelUpdated} />;
+        page = (
+          <ModelLabPage
+            model={data.model}
+            onModelUpdated={onModelUpdated}
+            trainingEnabled={data.training_enabled ?? true}
+            trainingNotice={data.training_notice ?? ""}
+          />
+        );
         break;
       case "Performance":
         page = <PerformancePage data={data} />;

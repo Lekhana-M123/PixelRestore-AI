@@ -948,6 +948,19 @@ tbody tr:hover {
   font-size: 0.88rem;
 }
 
+.info-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.75rem 0 1rem;
+  padding: 0.85rem 1rem;
+  color: var(--navy);
+  background: #EFF6FA;
+  border: 1px solid var(--sky);
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+
 .startup-error {
   margin: 3rem auto;
   max-width: 700px;

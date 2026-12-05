@@ -55,8 +55,23 @@ TRAINING_JOBS: dict[str, dict[str, Any]] = {}
 ACTIVE_TRAINING_JOB: str | None = None
 MAX_TRAINING_JOB_RECORDS = 8
 INFERENCE_BATCH_SIZE = 128
+TRAINING_DISABLED_MESSAGE = (
+    "Interactive model training is disabled on this deployment to prevent out-of-memory "
+    "restarts and keep inference responsive. The pre-trained CDAE model and saved evaluation "
+    "results remain active; run custom training locally with `python -m src.train`."
+)
 P = ParamSpec("P")
 R = TypeVar("R")
+
+
+def _is_training_enabled() -> bool:
+    explicit = os.getenv("ALLOW_TRAINING")
+    if explicit is not None:
+        return explicit.strip().lower() in {"1", "true", "yes", "on"}
+    render_flag = os.getenv("RENDER", "").strip().lower()
+    if render_flag in {"1", "true", "yes"}:
+        return False
+    return True
 
 
 class ReconstructionRequest(BaseModel):
@@ -299,11 +314,14 @@ def model_status() -> dict[str, Any]:
 @_serialize_model_operation
 def bootstrap() -> dict[str, Any]:
     _, labels = get_test_split()
+    training_enabled = _is_training_enabled()
     return {
         "model": _model_status(),
         "evaluation": _evaluation_data(),
         "experiments": _experiment_data(),
         "test_labels": labels.tolist(),
+        "training_enabled": training_enabled,
+        "training_notice": None if training_enabled else TRAINING_DISABLED_MESSAGE,
         "assets": {
             "dataset_cached": MNIST_CACHE_PATH.is_file(),
             "comparison_models": all(
@@ -504,6 +522,7 @@ def _run_training_job(job_id: str, request: TrainingRequest) -> None:
     )
 
     try:
+        _update_training_job(job_id, status="running")
         with MODEL_EXECUTION_LOCK:
             _load_model_for_checkpoint.cache_clear()
             try:
@@ -552,6 +571,8 @@ def _run_training_job(job_id: str, request: TrainingRequest) -> None:
 @app.post("/api/training", status_code=202)
 def start_training(request: TrainingRequest) -> dict[str, str]:
     global ACTIVE_TRAINING_JOB
+    if not _is_training_enabled():
+        raise HTTPException(status_code=503, detail=TRAINING_DISABLED_MESSAGE)
     job_id = uuid4().hex
     with TRAINING_STATE_LOCK:
         if ACTIVE_TRAINING_JOB is not None:
