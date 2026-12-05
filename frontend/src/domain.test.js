@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildHistogram, formatMetric, resolveFilteredIndex } from "./domain.js";
+import {
+  buildHistogram,
+  formatMetric,
+  pathToSection,
+  resolveFilteredIndex,
+  sectionToPath,
+} from "./domain.js";
 
 test("filtered selection chooses the nearest matching index and keeps the lower tie", () => {
   const labels = [1, 0, 2, 0, 1];
@@ -14,9 +20,20 @@ test("filtered selection rejects digits absent from the available labels", () =>
   assert.throws(() => resolveFilteredIndex(1, [1, 2], 8), /No test images/);
 });
 
-test("metric formatting represents an exact-match infinite PSNR safely", () => {
+test("metric formatting represents loading and exact-match infinite PSNR safely", () => {
+  assert.equal(formatMetric(undefined), "—");
   assert.equal(formatMetric(null), "∞");
   assert.equal(formatMetric(0.123456, 3), "0.123");
+});
+
+test("section route helpers map all six sections and default unknown paths to Studio", () => {
+  assert.equal(sectionToPath("Studio"), "/");
+  assert.equal(sectionToPath("Model Lab"), "/model-lab");
+  assert.equal(sectionToPath("Performance"), "/performance");
+  assert.equal(pathToSection("/"), "Studio");
+  assert.equal(pathToSection("/model-lab/"), "Model Lab");
+  assert.equal(pathToSection("/about"), "About");
+  assert.equal(pathToSection("/unknown-route"), "Studio");
 });
 
 test("histogram counts both stages without dropping the maximum value", () => {

@@ -22,7 +22,13 @@ import {
   restoreImage,
   startTraining,
 } from "./api.js";
-import { buildHistogram, formatMetric, resolveFilteredIndex } from "./domain.js";
+import {
+  buildHistogram,
+  formatMetric,
+  pathToSection,
+  resolveFilteredIndex,
+  sectionToPath,
+} from "./domain.js";
 
 const NAV_ITEMS = [
   "Studio",
@@ -244,15 +250,18 @@ function useReconstruction(index, sigma, digitFilter = null) {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     if (!Number.isInteger(index) || index < 0 || index > 9999) return undefined;
     const timer = window.setTimeout(async () => {
       setLoading(true);
       setError("");
       try {
-        const next = await restoreImage(index, sigma, digitFilter);
+        const next = await restoreImage(index, sigma, digitFilter, controller.signal);
         if (active) setResult(next);
       } catch (requestError) {
-        if (active) setError(requestError.message);
+        if (active && requestError?.name !== "AbortError") {
+          setError(requestError.message);
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -260,6 +269,7 @@ function useReconstruction(index, sigma, digitFilter = null) {
     return () => {
       active = false;
       window.clearTimeout(timer);
+      controller.abort();
     };
   }, [index, sigma, digitFilter]);
 
@@ -511,9 +521,9 @@ function ReconstructionPage({ labels }) {
             <DataTable
               columns={[
                 { key: "stage", label: "Stage" },
-                { key: "mse", label: "MSE (↓)", format: (value) => number(value, 6) },
-                { key: "psnr", label: "PSNR dB (↑)", format: (value) => number(value, 2) },
-                { key: "ssim", label: "SSIM (↑)", format: (value) => number(value, 4) },
+                { key: "mse", label: "MSE (↓)", format: (value) => formatMetric(value, 6) },
+                { key: "psnr", label: "PSNR dB (↑)", format: (value) => formatMetric(value, 2) },
+                { key: "ssim", label: "SSIM (↑)", format: (value) => formatMetric(value, 4) },
               ]}
               rows={[
                 { stage: "Noisy input", ...noisy },
@@ -530,10 +540,19 @@ function ReconstructionPage({ labels }) {
 function LossChart({ rows, valueKey, validationKey, yLabel }) {
   return (
     <ResponsiveContainer height="100%" width="100%">
-      <LineChart data={rows} margin={{ top: 10, right: 16, bottom: 8, left: 4 }}>
+      <LineChart data={rows} margin={{ top: 14, right: 16, bottom: 8, left: 16 }}>
         <CartesianGrid stroke="#ECEFF4" strokeDasharray="4 4" />
         <XAxis dataKey="epoch" label={{ value: "Epoch", position: "insideBottom", offset: -2 }} tick={{ fill: COLORS.body, fontSize: 11 }} />
-        <YAxis label={{ value: yLabel, angle: -90, position: "insideLeft" }} tick={{ fill: COLORS.body, fontSize: 11 }} />
+        <YAxis
+          label={{
+            value: yLabel,
+            angle: -90,
+            position: "insideLeft",
+            style: { textAnchor: "middle", fontSize: 11, fill: COLORS.body },
+            dx: -4,
+          }}
+          tick={{ fill: COLORS.body, fontSize: 11 }}
+        />
         <Tooltip content={<ChartTooltip />} />
         <Legend />
         <Line dataKey={valueKey} name="Training" stroke={COLORS.navy} strokeWidth={2.8} dot={{ r: 3 }} />
@@ -766,7 +785,7 @@ function ModelLabPage({ model, trainingEnabled, trainingNotice, onModelUpdated }
           <h3>Epoch-by-Epoch Loss Log</h3>
           <DataTable
             columns={[
-              { key: "epoch", label: "Epoch" },
+              { key: "epoch", label: "Epoch", format: (value) => String(value) },
               { key: "train_mse", label: "Train MSE" },
               { key: "val_mse", label: "Validation MSE" },
               { key: "train_mae", label: "Train MAE" },
@@ -811,10 +830,15 @@ function BarMetricChart({ title, rows, valueKeys, labels }) {
 }
 
 function HistogramChart({ metric, title, distributions }) {
-  const rows = useMemo(
-    () => buildHistogram(distributions?.filter((item) => item.metric === metric) ?? [], 36),
-    [distributions, metric],
-  );
+  const rows = useMemo(() => {
+    if (distributions?.histograms?.[metric]) {
+      return distributions.histograms[metric];
+    }
+    return buildHistogram(
+      distributions?.values?.filter((item) => item.metric === metric) ?? [],
+      36,
+    );
+  }, [distributions, metric]);
   return (
     <ChartPanel title={title}>
       <ResponsiveContainer height="100%" width="100%">
@@ -852,6 +876,12 @@ function ComparisonGrid({ items, title }) {
           {items.map((item, index) => <img alt={`Noisy input ${index + 1}`} key={`n${index}`} src={item.noisy} />)}
           <div className="comparison-label">AI reconstructed</div>
           {items.map((item, index) => <img alt={`AI reconstructed ${index + 1}`} key={`r${index}`} src={item.reconstructed} />)}
+          <div className="comparison-label empty" />
+          {items.map((item, index) => (
+            <div className="comparison-metric" key={`m${index}`}>
+              {formatMetric(item.reconstructed_metrics?.psnr, 2)} · {formatMetric(item.reconstructed_metrics?.ssim, 3)}
+            </div>
+          ))}
         </div>
       </div>
       {items.length > 1 && (
@@ -940,8 +970,8 @@ function PerformancePage({ data }) {
         <summary>View Per-Digit Numerical Table</summary>
         <DataTable
           columns={[
-            { key: "digit", label: "Digit" },
-            { key: "count", label: "Count" },
+            { key: "digit", label: "Digit", format: (value) => String(value) },
+            { key: "count", label: "Count", format: (value) => Number(value).toLocaleString() },
             { key: "noisy_mse", label: "Noisy MSE" },
             { key: "reconstructed_mse", label: "Reconstructed MSE" },
             { key: "noisy_psnr", label: "Noisy PSNR" },
@@ -958,9 +988,9 @@ function PerformancePage({ data }) {
       </p>
       <ErrorNotice message={distributionError} />
       <div className="chart-grid three">
-        <HistogramChart metric="mse" title="MSE Distribution (↓)" distributions={distributions?.values} />
-        <HistogramChart metric="psnr" title="PSNR Distribution (↑)" distributions={distributions?.values} />
-        <HistogramChart metric="ssim" title="SSIM Distribution (↑)" distributions={distributions?.values} />
+        <HistogramChart metric="mse" title="MSE Distribution (↓)" distributions={distributions} />
+        <HistogramChart metric="psnr" title="PSNR Distribution (↑)" distributions={distributions} />
+        <HistogramChart metric="ssim" title="SSIM Distribution (↑)" distributions={distributions} />
       </div>
       <h2 className="subsection-title">Multi-Sample Reconstruction Showcase</h2>
       <div className="showcase-toolbar compact">
@@ -1218,10 +1248,28 @@ function AboutPage({ model, assets }) {
 }
 
 function App() {
-  const [activeSection, setActiveSection] = useState("Studio");
+  const [activeSection, setActiveSection] = useState(() =>
+    pathToSection(window.location.pathname),
+  );
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+
+  const navigateToSection = useCallback((section) => {
+    setActiveSection(section);
+    const targetPath = sectionToPath(section);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ section }, "", targetPath);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveSection(pathToSection(window.location.pathname));
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1249,7 +1297,7 @@ function App() {
   if (data) {
     switch (activeSection) {
       case "Studio":
-        page = <StudioPage data={data} onNavigate={setActiveSection} />;
+        page = <StudioPage data={data} onNavigate={navigateToSection} />;
         break;
       case "Reconstruction":
         page = <ReconstructionPage labels={data.test_labels} />;
@@ -1274,13 +1322,13 @@ function App() {
         page = <AboutPage model={data.model} assets={data.assets} />;
         break;
       default:
-        page = <StudioPage data={data} onNavigate={setActiveSection} />;
+        page = <StudioPage data={data} onNavigate={navigateToSection} />;
     }
   }
 
   return (
     <div className="app-shell">
-      <Navigation active={activeSection} onNavigate={setActiveSection} />
+      <Navigation active={activeSection} onNavigate={navigateToSection} />
       <main className="page-content">
         {loading && <div className="loading-panel">Loading PixelRestore AI studio…</div>}
         {!loading && error && (

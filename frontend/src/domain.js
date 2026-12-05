@@ -20,8 +20,35 @@ export function resolveFilteredIndex(index, labels, digitFilter) {
   return nearest;
 }
 
+export const SECTION_ROUTES = {
+  Studio: "/",
+  Reconstruction: "/reconstruction",
+  "Model Lab": "/model-lab",
+  Performance: "/performance",
+  Experiments: "/experiments",
+  About: "/about",
+};
+
+export function sectionToPath(section) {
+  return SECTION_ROUTES[section] ?? "/";
+}
+
+export function pathToSection(pathname) {
+  const normalized = String(pathname || "/")
+    .trim()
+    .toLowerCase()
+    .replace(/\/+$/, "") || "/";
+  for (const [section, route] of Object.entries(SECTION_ROUTES)) {
+    if (route === normalized) return section;
+  }
+  return "Studio";
+}
+
 export function formatMetric(value, digits = 4) {
-  if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+  if (value === undefined) {
+    return "—";
+  }
+  if (value === null || !Number.isFinite(Number(value))) {
     return "∞";
   }
   return Number(value).toFixed(digits);

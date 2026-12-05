@@ -50,6 +50,7 @@ DEFAULT_HISTORY_PATH = MODELS_DIR / "training_history.json"
 DEFAULT_LOSS_PLOT_PATH = RESULTS_DIR / "training_loss_curve.png"
 MODEL_EXECUTION_LOCK = threading.RLock()
 TEST_SPLIT_LOAD_LOCK = threading.Lock()
+DISTRIBUTIONS_LOCK = threading.Lock()
 TRAINING_STATE_LOCK = threading.Lock()
 TRAINING_JOBS: dict[str, dict[str, Any]] = {}
 ACTIVE_TRAINING_JOB: str | None = None
@@ -438,6 +439,52 @@ def experiment_progression(digit: int = Query(ge=0, le=9)) -> dict[str, Any]:
     }
 
 
+def _build_histogram_bins(
+    noisy_vals: np.ndarray,
+    restored_vals: np.ndarray,
+    bins: int = 36,
+) -> list[dict[str, float | int]]:
+    noisy_finite = noisy_vals[np.isfinite(noisy_vals)]
+    restored_finite = restored_vals[np.isfinite(restored_vals)]
+    if noisy_finite.size == 0 and restored_finite.size == 0:
+        return []
+
+    minimum = float(
+        min(
+            noisy_finite.min() if noisy_finite.size else np.inf,
+            restored_finite.min() if restored_finite.size else np.inf,
+        )
+    )
+    maximum = float(
+        max(
+            noisy_finite.max() if noisy_finite.size else -np.inf,
+            restored_finite.max() if restored_finite.size else -np.inf,
+        )
+    )
+    if minimum == maximum:
+        minimum -= 0.5
+        maximum += 0.5
+
+    width = (maximum - minimum) / bins
+    noisy_counts = [0] * bins
+    restored_counts = [0] * bins
+    for value in noisy_finite:
+        bucket = min(bins - 1, int((float(value) - minimum) / width))
+        noisy_counts[bucket] += 1
+    for value in restored_finite:
+        bucket = min(bins - 1, int((float(value) - minimum) / width))
+        restored_counts[bucket] += 1
+
+    return [
+        {
+            "range": minimum + (index + 0.5) * width,
+            "Noisy input": noisy_counts[index],
+            "AI reconstructed": restored_counts[index],
+        }
+        for index in range(bins)
+    ]
+
+
 @lru_cache(maxsize=1)
 def _performance_distributions(sample_limit: int) -> dict[str, Any]:
     clean_images, _ = get_test_split()
@@ -447,35 +494,43 @@ def _performance_distributions(sample_limit: int) -> dict[str, Any]:
         noise_factor=DEFAULT_NOISE_FACTOR,
         seed=DEFAULT_SEED + 303,
     )
-    restored = _predict(noisy)
-    _, noisy_values = compute_dataset_metrics(clean, noisy)
-    _, restored_values = compute_dataset_metrics(clean, restored)
-    del noisy, restored
+
+    noisy_metrics: dict[str, list[np.ndarray]] = {"mse": [], "psnr": [], "ssim": []}
+    restored_metrics: dict[str, list[np.ndarray]] = {"mse": [], "psnr": [], "ssim": []}
+    for start in range(0, len(clean), INFERENCE_BATCH_SIZE):
+        end = min(start + INFERENCE_BATCH_SIZE, len(clean))
+        clean_chunk = clean[start:end]
+        noisy_chunk = noisy[start:end]
+        restored_chunk = _predict(noisy_chunk)
+        _, noisy_chunk_vals = compute_dataset_metrics(clean_chunk, noisy_chunk)
+        _, restored_chunk_vals = compute_dataset_metrics(clean_chunk, restored_chunk)
+        for metric in ("mse", "psnr", "ssim"):
+            noisy_metrics[metric].append(noisy_chunk_vals[metric])
+            restored_metrics[metric].append(restored_chunk_vals[metric])
+        del restored_chunk
+
+    histograms = {
+        metric: _build_histogram_bins(
+            np.concatenate(noisy_metrics[metric]),
+            np.concatenate(restored_metrics[metric]),
+            bins=36,
+        )
+        for metric in ("mse", "psnr", "ssim")
+    }
+    del noisy, noisy_metrics, restored_metrics
     gc.collect()
     return {
         "sample_count": len(clean),
-        "values": [
-            {
-                "metric": metric,
-                "stage": stage,
-                "value": float(value),
-            }
-            for metric in ("mse", "psnr", "ssim")
-            for stage, arrays in (
-                ("Noisy input", noisy_values),
-                ("AI reconstructed", restored_values),
-            )
-            for value in arrays[metric]
-        ],
+        "histograms": histograms,
     }
 
 
 @app.get("/api/performance/distributions")
-@_serialize_model_operation
 def performance_distributions(
     sample_limit: int = Query(default=2000, ge=1, le=2000),
 ) -> dict[str, Any]:
-    return _performance_distributions(sample_limit)
+    with DISTRIBUTIONS_LOCK:
+        return _performance_distributions(sample_limit)
 
 
 def _update_training_job(job_id: str, **updates: Any) -> None:

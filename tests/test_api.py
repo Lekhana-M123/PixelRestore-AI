@@ -238,3 +238,16 @@ def test_training_disabled_on_render_preserves_model_and_inference(
     monkeypatch.setenv("ALLOW_TRAINING", "false")
     explicit_disabled = client.post("/api/training", json={"epochs": 1, "train_samples": 10000})
     assert explicit_disabled.status_code == 503
+
+
+def test_performance_distributions_returns_compact_histograms(client: TestClient) -> None:
+    response = client.get("/api/performance/distributions?sample_limit=64")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["sample_count"] == 64
+    assert set(payload["histograms"]) == {"mse", "psnr", "ssim"}
+    for metric in ("mse", "psnr", "ssim"):
+        bins = payload["histograms"][metric]
+        assert len(bins) == 36
+        assert sum(row["Noisy input"] for row in bins) == 64
+        assert sum(row["AI reconstructed"] for row in bins) == 64

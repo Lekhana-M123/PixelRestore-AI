@@ -32,10 +32,11 @@ export function getDatasetSummary() {
   return request("/api/dataset/summary");
 }
 
-export function restoreImage(index, sigma, digitFilter = null) {
+export function restoreImage(index, sigma, digitFilter = null, signal = undefined) {
   return request("/api/reconstruct", {
     method: "POST",
     body: JSON.stringify({ index, sigma, digit_filter: digitFilter }),
+    ...(signal ? { signal } : {}),
   });
 }
 
