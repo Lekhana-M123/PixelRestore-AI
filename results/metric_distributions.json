@@ -1,0 +1,551 @@
+{
+  "sample_count": 2000,
+  "histograms": {
+    "mse": [
+      {
+        "range": 0.0023444807698575054,
+        "Noisy input": 0,
+        "AI reconstructed": 237
+      },
+      {
+        "range": 0.005125016485787152,
+        "Noisy input": 0,
+        "AI reconstructed": 778
+      },
+      {
+        "range": 0.0079055522017168,
+        "Noisy input": 0,
+        "AI reconstructed": 707
+      },
+      {
+        "range": 0.010686087917646445,
+        "Noisy input": 0,
+        "AI reconstructed": 215
+      },
+      {
+        "range": 0.013466623633576091,
+        "Noisy input": 0,
+        "AI reconstructed": 51
+      },
+      {
+        "range": 0.016247159349505737,
+        "Noisy input": 0,
+        "AI reconstructed": 10
+      },
+      {
+        "range": 0.019027695065435384,
+        "Noisy input": 0,
+        "AI reconstructed": 2
+      },
+      {
+        "range": 0.02180823078136503,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.02458876649729468,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.027369302213224325,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.03014983792915397,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.03293037364508362,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.03571090936101327,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.03849144507694291,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.04127198079287256,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.0440525165088022,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.04683305222473185,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.049613587940661494,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.05239412365659114,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.055174659372520786,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.057955195088450435,
+        "Noisy input": 1,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.060735730804380085,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.06351626652030973,
+        "Noisy input": 3,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.06629680223623938,
+        "Noisy input": 26,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.06907733795216903,
+        "Noisy input": 78,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.07185787366809866,
+        "Noisy input": 151,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.07463840938402831,
+        "Noisy input": 303,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.07741894509995796,
+        "Noisy input": 364,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.08019948081588761,
+        "Noisy input": 362,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.08298001653181726,
+        "Noisy input": 317,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.0857605522477469,
+        "Noisy input": 212,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.08854108796367655,
+        "Noisy input": 109,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.0913216236796062,
+        "Noisy input": 47,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.09410215939553584,
+        "Noisy input": 20,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.09688269511146548,
+        "Noisy input": 2,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.09966323082739513,
+        "Noisy input": 5,
+        "AI reconstructed": 0
+      }
+    ],
+    "psnr": [
+      {
+        "range": 10.235723392436634,
+        "Noisy input": 110,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 10.79819730373275,
+        "Noisy input": 1080,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 11.360671215028862,
+        "Noisy input": 759,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 11.923145126324977,
+        "Noisy input": 50,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 12.48561903762109,
+        "Noisy input": 1,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 13.048092948917205,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 13.610566860213318,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 14.173040771509433,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 14.735514682805546,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 15.29798859410166,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 15.860462505397773,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 16.422936416693886,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 16.985410327990003,
+        "Noisy input": 0,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 17.547884239286116,
+        "Noisy input": 0,
+        "AI reconstructed": 5
+      },
+      {
+        "range": 18.11035815058223,
+        "Noisy input": 0,
+        "AI reconstructed": 10
+      },
+      {
+        "range": 18.672832061878346,
+        "Noisy input": 0,
+        "AI reconstructed": 32
+      },
+      {
+        "range": 19.235305973174455,
+        "Noisy input": 0,
+        "AI reconstructed": 49
+      },
+      {
+        "range": 19.79777988447057,
+        "Noisy input": 0,
+        "AI reconstructed": 105
+      },
+      {
+        "range": 20.360253795766685,
+        "Noisy input": 0,
+        "AI reconstructed": 195
+      },
+      {
+        "range": 20.922727707062798,
+        "Noisy input": 0,
+        "AI reconstructed": 246
+      },
+      {
+        "range": 21.485201618358914,
+        "Noisy input": 0,
+        "AI reconstructed": 294
+      },
+      {
+        "range": 22.047675529655027,
+        "Noisy input": 0,
+        "AI reconstructed": 296
+      },
+      {
+        "range": 22.61014944095114,
+        "Noisy input": 0,
+        "AI reconstructed": 251
+      },
+      {
+        "range": 23.172623352247257,
+        "Noisy input": 0,
+        "AI reconstructed": 147
+      },
+      {
+        "range": 23.735097263543366,
+        "Noisy input": 0,
+        "AI reconstructed": 98
+      },
+      {
+        "range": 24.297571174839483,
+        "Noisy input": 0,
+        "AI reconstructed": 64
+      },
+      {
+        "range": 24.860045086135596,
+        "Noisy input": 0,
+        "AI reconstructed": 61
+      },
+      {
+        "range": 25.42251899743171,
+        "Noisy input": 0,
+        "AI reconstructed": 42
+      },
+      {
+        "range": 25.984992908727826,
+        "Noisy input": 0,
+        "AI reconstructed": 24
+      },
+      {
+        "range": 26.54746682002394,
+        "Noisy input": 0,
+        "AI reconstructed": 28
+      },
+      {
+        "range": 27.10994073132005,
+        "Noisy input": 0,
+        "AI reconstructed": 18
+      },
+      {
+        "range": 27.672414642616165,
+        "Noisy input": 0,
+        "AI reconstructed": 11
+      },
+      {
+        "range": 28.23488855391228,
+        "Noisy input": 0,
+        "AI reconstructed": 13
+      },
+      {
+        "range": 28.797362465208394,
+        "Noisy input": 0,
+        "AI reconstructed": 7
+      },
+      {
+        "range": 29.359836376504507,
+        "Noisy input": 0,
+        "AI reconstructed": 2
+      },
+      {
+        "range": 29.92231028780062,
+        "Noisy input": 0,
+        "AI reconstructed": 2
+      }
+    ],
+    "ssim": [
+      {
+        "range": 0.18608831128032471,
+        "Noisy input": 7,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.20820365388113218,
+        "Noisy input": 15,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.23031899648193968,
+        "Noisy input": 33,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.25243433908274715,
+        "Noisy input": 65,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.27454968168355465,
+        "Noisy input": 65,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.29666502428436214,
+        "Noisy input": 61,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.31878036688516964,
+        "Noisy input": 79,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.3408957094859771,
+        "Noisy input": 98,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.3630110520867846,
+        "Noisy input": 145,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.385126394687592,
+        "Noisy input": 158,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.4072417372883995,
+        "Noisy input": 164,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.429357079889207,
+        "Noisy input": 168,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.4514724224900145,
+        "Noisy input": 167,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.473587765090822,
+        "Noisy input": 188,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.49570310769162945,
+        "Noisy input": 157,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.517818450292437,
+        "Noisy input": 134,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.5399337928932444,
+        "Noisy input": 95,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.562049135494052,
+        "Noisy input": 74,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.5841644780948594,
+        "Noisy input": 55,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.6062798206956669,
+        "Noisy input": 32,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.6283951632964744,
+        "Noisy input": 19,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.6505105058972819,
+        "Noisy input": 14,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.6726258484980894,
+        "Noisy input": 5,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.6947411910988969,
+        "Noisy input": 1,
+        "AI reconstructed": 0
+      },
+      {
+        "range": 0.7168565336997043,
+        "Noisy input": 0,
+        "AI reconstructed": 2
+      },
+      {
+        "range": 0.7389718763005118,
+        "Noisy input": 1,
+        "AI reconstructed": 2
+      },
+      {
+        "range": 0.7610872189013193,
+        "Noisy input": 0,
+        "AI reconstructed": 6
+      },
+      {
+        "range": 0.7832025615021267,
+        "Noisy input": 0,
+        "AI reconstructed": 8
+      },
+      {
+        "range": 0.8053179041029342,
+        "Noisy input": 0,
+        "AI reconstructed": 24
+      },
+      {
+        "range": 0.8274332467037417,
+        "Noisy input": 0,
+        "AI reconstructed": 30
+      },
+      {
+        "range": 0.8495485893045492,
+        "Noisy input": 0,
+        "AI reconstructed": 115
+      },
+      {
+        "range": 0.8716639319053567,
+        "Noisy input": 0,
+        "AI reconstructed": 227
+      },
+      {
+        "range": 0.8937792745061641,
+        "Noisy input": 0,
+        "AI reconstructed": 397
+      },
+      {
+        "range": 0.9158946171069716,
+        "Noisy input": 0,
+        "AI reconstructed": 612
+      },
+      {
+        "range": 0.9380099597077791,
+        "Noisy input": 0,
+        "AI reconstructed": 482
+      },
+      {
+        "range": 0.9601253023085866,
+        "Noisy input": 0,
+        "AI reconstructed": 95
+      }
+    ]
+  }
+}

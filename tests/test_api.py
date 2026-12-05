@@ -240,7 +240,31 @@ def test_training_disabled_on_render_preserves_model_and_inference(
     assert explicit_disabled.status_code == 503
 
 
-def test_performance_distributions_returns_compact_histograms(client: TestClient) -> None:
+def test_performance_distributions_returns_compact_histograms(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import backend.main as backend_main
+
+    backend_main._performance_distributions.cache_clear()
+
+    def fail_if_live_predict_called(_images: np.ndarray) -> np.ndarray:
+        raise AssertionError("Default 2000-sample distributions should reuse saved results without live inference.")
+
+    monkeypatch.setattr(backend_main, "_predict", fail_if_live_predict_called)
+    saved_response = client.get("/api/performance/distributions")
+    assert saved_response.status_code == 200
+    saved_payload = saved_response.json()
+    assert saved_payload["sample_count"] == 2000
+    assert set(saved_payload["histograms"]) == {"mse", "psnr", "ssim"}
+    for metric in ("mse", "psnr", "ssim"):
+        bins = saved_payload["histograms"][metric]
+        assert len(bins) == 36
+        assert sum(row["Noisy input"] for row in bins) == 2000
+        assert sum(row["AI reconstructed"] for row in bins) == 2000
+
+    monkeypatch.undo()
+    backend_main._performance_distributions.cache_clear()
     response = client.get("/api/performance/distributions?sample_limit=64")
     assert response.status_code == 200
     payload = response.json()

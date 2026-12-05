@@ -48,6 +48,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 DEFAULT_HISTORY_PATH = MODELS_DIR / "training_history.json"
 DEFAULT_LOSS_PLOT_PATH = RESULTS_DIR / "training_loss_curve.png"
+DEFAULT_DISTRIBUTIONS_PATH = RESULTS_DIR / "metric_distributions.json"
+DEFAULT_DISTRIBUTIONS_SAMPLE_LIMIT = 2000
 MODEL_EXECUTION_LOCK = threading.RLock()
 TEST_SPLIT_LOAD_LOCK = threading.Lock()
 DISTRIBUTIONS_LOCK = threading.Lock()
@@ -487,6 +489,28 @@ def _build_histogram_bins(
 
 @lru_cache(maxsize=1)
 def _performance_distributions(sample_limit: int) -> dict[str, Any]:
+    if (
+        sample_limit == DEFAULT_DISTRIBUTIONS_SAMPLE_LIMIT
+        and DEFAULT_DISTRIBUTIONS_PATH.is_file()
+    ):
+        try:
+            saved = load_json(DEFAULT_DISTRIBUTIONS_PATH)
+            histograms = saved.get("histograms")
+            if (
+                saved.get("sample_count") == sample_limit
+                and isinstance(histograms, dict)
+                and set(histograms) == {"mse", "psnr", "ssim"}
+            ):
+                return {
+                    "sample_count": int(saved["sample_count"]),
+                    "histograms": histograms,
+                }
+        except Exception:
+            logger.warning(
+                "Saved metric distributions artifact could not be read; falling back to live calculation.",
+                exc_info=True,
+            )
+
     clean_images, _ = get_test_split()
     clean = clean_images[:sample_limit]
     noisy = add_gaussian_noise(
@@ -598,6 +622,8 @@ def _run_training_job(job_id: str, request: TrainingRequest) -> None:
                 )
                 if request.overwrite_default:
                     _performance_distributions.cache_clear()
+                    if DEFAULT_DISTRIBUTIONS_PATH.is_file():
+                        DEFAULT_DISTRIBUTIONS_PATH.unlink()
             finally:
                 tf.keras.backend.clear_session()
                 gc.collect()
