@@ -749,7 +749,11 @@ function ModelLabPage({ model, trainingEnabled, trainingNotice, onModelUpdated }
     <>
       <SectionBanner
         title="Model Lab"
-        subtitle="Convolutional denoising autoencoder architecture, training configuration, recorded loss trajectories, and interactive training."
+        subtitle={
+          trainingEnabled
+            ? "Convolutional denoising autoencoder architecture, training configuration, recorded loss trajectories, and interactive training."
+            : "Convolutional denoising autoencoder architecture, training configuration, and recorded loss trajectories."
+        }
       />
       <KpiCards
         items={[
@@ -795,11 +799,13 @@ function ModelLabPage({ model, trainingEnabled, trainingNotice, onModelUpdated }
           />
         </div>
       </details>
-      <TrainingForm
-        onModelUpdated={onModelUpdated}
-        trainingEnabled={trainingEnabled}
-        trainingNotice={trainingNotice}
-      />
+      {trainingEnabled && (
+        <TrainingForm
+          onModelUpdated={onModelUpdated}
+          trainingEnabled={trainingEnabled}
+          trainingNotice={trainingNotice}
+        />
+      )}
     </>
   );
 }
