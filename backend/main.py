@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import base64
+import gc
 import json
 import logging
 import os
 import threading
 from contextlib import asynccontextmanager
-from functools import lru_cache
+from functools import lru_cache, wraps
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Callable, Literal, ParamSpec, TypeVar
 from uuid import uuid4
 
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
@@ -33,11 +34,6 @@ from src.dataset import (
 )
 from src.evaluate import compute_dataset_metrics, compute_single_image_metrics
 from src.model import DEFAULT_MODEL_PATH, get_architecture_table, load_autoencoder
-from src.train import (
-    DEFAULT_HISTORY_PATH,
-    DEFAULT_LOSS_PLOT_PATH,
-    train_denoising_autoencoder,
-)
 from src.utils import (
     DEFAULT_NOISE_FACTOR,
     DEFAULT_SEED,
@@ -49,10 +45,17 @@ from src.utils import (
 logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
-INFERENCE_LOCK = threading.Lock()
+DEFAULT_HISTORY_PATH = MODELS_DIR / "training_history.json"
+DEFAULT_LOSS_PLOT_PATH = RESULTS_DIR / "training_loss_curve.png"
+MODEL_EXECUTION_LOCK = threading.RLock()
+TEST_SPLIT_LOAD_LOCK = threading.Lock()
 TRAINING_STATE_LOCK = threading.Lock()
 TRAINING_JOBS: dict[str, dict[str, Any]] = {}
 ACTIVE_TRAINING_JOB: str | None = None
+MAX_TRAINING_JOB_RECORDS = 8
+INFERENCE_BATCH_SIZE = 128
+P = ParamSpec("P")
+R = TypeVar("R")
 
 
 class ReconstructionRequest(BaseModel):
@@ -88,8 +91,22 @@ def get_model() -> Any:
 
 
 @lru_cache(maxsize=1)
-def get_test_split() -> tuple[np.ndarray, np.ndarray]:
+def _load_test_split() -> tuple[np.ndarray, np.ndarray]:
     return load_test_split()
+
+
+def get_test_split() -> tuple[np.ndarray, np.ndarray]:
+    with TEST_SPLIT_LOAD_LOCK:
+        return _load_test_split()
+
+
+def _serialize_model_operation(function: Callable[P, R]) -> Callable[P, R]:
+    @wraps(function)
+    def wrapped(*args: P.args, **kwargs: P.kwargs) -> R:
+        with MODEL_EXECUTION_LOCK:
+            return function(*args, **kwargs)
+
+    return wrapped
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -132,9 +149,14 @@ def _png_data_uri(image: np.ndarray, residual: bool = False) -> str:
 
 
 def _predict(images: np.ndarray) -> np.ndarray:
-    with INFERENCE_LOCK:
-        predictions = get_model().predict(images, batch_size=256, verbose=0)
-    return np.clip(predictions, 0.0, 1.0).astype(np.float32)
+    with MODEL_EXECUTION_LOCK:
+        predictions = get_model().predict(
+            images,
+            batch_size=INFERENCE_BATCH_SIZE,
+            verbose=0,
+        )
+        np.clip(predictions, 0.0, 1.0, out=predictions)
+        return predictions.astype(np.float32, copy=False)
 
 
 def _serialize_reconstruction(
@@ -246,6 +268,7 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/model/status")
+@_serialize_model_operation
 def model_status() -> dict[str, Any]:
     try:
         return _model_status()
@@ -257,6 +280,7 @@ def model_status() -> dict[str, Any]:
 
 
 @app.get("/api/bootstrap")
+@_serialize_model_operation
 def bootstrap() -> dict[str, Any]:
     _, labels = get_test_split()
     return {
@@ -276,6 +300,7 @@ def bootstrap() -> dict[str, Any]:
 
 
 @app.get("/api/dataset/summary")
+@_serialize_model_operation
 def dataset_summary() -> dict[str, int | float | str]:
     try:
         return get_dataset_summary()
@@ -285,6 +310,7 @@ def dataset_summary() -> dict[str, int | float | str]:
 
 
 @app.post("/api/reconstruct")
+@_serialize_model_operation
 def reconstruct(request: ReconstructionRequest) -> dict[str, Any]:
     clean_images, labels = get_test_split()
     try:
@@ -310,6 +336,7 @@ def reconstruct(request: ReconstructionRequest) -> dict[str, Any]:
 
 
 @app.post("/api/reconstruct/batch")
+@_serialize_model_operation
 def reconstruct_batch(request: BatchReconstructionRequest) -> dict[str, Any]:
     if any(index < 0 or index >= 10000 for index in request.indices):
         raise HTTPException(status_code=422, detail="Every index must be between 0 and 9999.")
@@ -337,6 +364,7 @@ def reconstruct_batch(request: BatchReconstructionRequest) -> dict[str, Any]:
 
 
 @app.get("/api/experiments/progression")
+@_serialize_model_operation
 def experiment_progression(digit: int = Query(ge=0, le=9)) -> dict[str, Any]:
     clean_images, labels = get_test_split()
     matching = np.flatnonzero(labels == digit)
@@ -376,7 +404,7 @@ def experiment_progression(digit: int = Query(ge=0, le=9)) -> dict[str, Any]:
     }
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=1)
 def _performance_distributions(sample_limit: int) -> dict[str, Any]:
     clean_images, _ = get_test_split()
     clean = clean_images[:sample_limit]
@@ -407,6 +435,7 @@ def _performance_distributions(sample_limit: int) -> dict[str, Any]:
 
 
 @app.get("/api/performance/distributions")
+@_serialize_model_operation
 def performance_distributions(
     sample_limit: int = Query(default=2000, ge=1, le=2000),
 ) -> dict[str, Any]:
@@ -422,6 +451,7 @@ def _update_training_job(job_id: str, **updates: Any) -> None:
 
 def _run_training_job(job_id: str, request: TrainingRequest) -> None:
     global ACTIVE_TRAINING_JOB
+    from src.train import train_denoising_autoencoder
 
     def report_progress(epoch: int, total_epochs: int, logs: dict[str, float]) -> None:
         with TRAINING_STATE_LOCK:
@@ -458,22 +488,28 @@ def _run_training_job(job_id: str, request: TrainingRequest) -> None:
     )
 
     try:
-        record = train_denoising_autoencoder(
-            epochs=request.epochs,
-            batch_size=request.batch_size,
-            learning_rate=request.learning_rate,
-            noise_factor=request.noise_factor,
-            seed=DEFAULT_SEED,
-            max_train_samples=request.train_samples,
-            model_save_path=save_path,
-            history_save_path=history_path,
-            loss_plot_path=loss_plot_path,
-            progress_fn=report_progress,
-            verbose=0,
-        )
-        if request.overwrite_default:
+        with MODEL_EXECUTION_LOCK:
             _load_model_for_checkpoint.cache_clear()
-            _performance_distributions.cache_clear()
+            try:
+                record = train_denoising_autoencoder(
+                    epochs=request.epochs,
+                    batch_size=request.batch_size,
+                    learning_rate=request.learning_rate,
+                    noise_factor=request.noise_factor,
+                    seed=DEFAULT_SEED,
+                    max_train_samples=request.train_samples,
+                    model_save_path=save_path,
+                    history_save_path=history_path,
+                    loss_plot_path=loss_plot_path,
+                    progress_fn=report_progress,
+                    verbose=0,
+                )
+                if request.overwrite_default:
+                    _performance_distributions.cache_clear()
+            finally:
+                tf.keras.backend.clear_session()
+                gc.collect()
+                get_model()
         _update_training_job(
             job_id,
             status="completed",
@@ -504,6 +540,11 @@ def start_training(request: TrainingRequest) -> dict[str, str]:
     with TRAINING_STATE_LOCK:
         if ACTIVE_TRAINING_JOB is not None:
             raise HTTPException(status_code=409, detail="A training job is already running.")
+        while len(TRAINING_JOBS) >= MAX_TRAINING_JOB_RECORDS:
+            oldest_job_id = next(iter(TRAINING_JOBS))
+            if TRAINING_JOBS[oldest_job_id]["status"] in {"queued", "running"}:
+                raise HTTPException(status_code=503, detail="Training job capacity is temporarily unavailable.")
+            del TRAINING_JOBS[oldest_job_id]
         ACTIVE_TRAINING_JOB = job_id
         TRAINING_JOBS[job_id] = {
             "id": job_id,

@@ -5,14 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 
-from src.dataset import add_gaussian_noise, load_clean_splits
+from src.dataset import add_gaussian_noise, load_test_split
 from src.model import DEFAULT_MODEL_PATH, load_autoencoder
 from src.utils import DEFAULT_NOISE_FACTOR, DEFAULT_SEED, RESULTS_DIR, ensure_directories, save_json
 
@@ -24,6 +21,15 @@ def _to_2d(image: np.ndarray) -> np.ndarray:
     if image_2d.ndim != 2:
         raise ValueError(f"Expected a single 2D image after squeezing, got shape {arr.shape}")
     return image_2d
+
+
+def _pyplot() -> Any:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    return plt
 
 
 def compute_single_image_metrics(clean_image: np.ndarray, compared_image: np.ndarray) -> dict[str, float]:
@@ -94,6 +100,7 @@ def save_sample_reconstructions_plot(
     noise_factor: float,
 ) -> Path:
     """Save a 4-row comparison figure (Clean, Noisy, Reconstructed, Abs Error) for digits 0-9."""
+    plt = _pyplot()
     selected_indices: list[int] = []
     for digit in range(10):
         matches = np.where(labels == digit)[0]
@@ -152,6 +159,7 @@ def save_metric_distributions_plot(
     noise_factor: float,
 ) -> Path:
     """Plot distributions of MSE, PSNR, and SSIM before and after denoising across test images."""
+    plt = _pyplot()
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
     fig.suptitle(
         f"Unseen Test Set Metric Distributions (N = {len(rec_arrays['mse']):,}, σ = {noise_factor:.2f})",
@@ -183,6 +191,7 @@ def save_metric_distributions_plot(
 
 def save_per_digit_metrics_plot(per_digit_df: pd.DataFrame, output_path: Path) -> Path:
     """Plot per-digit PSNR and SSIM comparison between noisy inputs and reconstructed images."""
+    plt = _pyplot()
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
     x = np.arange(len(per_digit_df))
     width = 0.36
@@ -227,7 +236,7 @@ def evaluate_trained_model(
     output_dir.mkdir(parents=True, exist_ok=True)
 
     model = load_autoencoder(model_path)
-    _, _, _, _, x_test_clean, y_test = load_clean_splits(seed=seed)
+    x_test_clean, y_test = load_test_split()
     x_test_noisy = add_gaussian_noise(x_test_clean, noise_factor=noise_factor, seed=seed + 303)
 
     reconstructed = model.predict(x_test_noisy, batch_size=batch_size, verbose=0)

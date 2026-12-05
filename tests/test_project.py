@@ -12,9 +12,13 @@ import pytest
 from src.dataset import (
     MNIST_CACHE_PATH,
     add_gaussian_noise,
+    get_dataset_summary,
+    iter_denoising_examples,
     load_clean_splits,
     load_raw_mnist,
+    load_raw_training_split,
     load_test_split,
+    preprocess_images,
     prepare_noisy_dataset,
     resolve_test_index,
 )
@@ -103,6 +107,79 @@ def test_test_split_loads_cached_test_arrays_without_loading_training_data(monke
     assert images.dtype == np.float32
     np.testing.assert_allclose(images[..., 0], test_images.astype(np.float32) / 255.0)
     np.testing.assert_array_equal(labels, test_labels)
+
+
+def test_preprocessing_and_chunked_noise_preserve_values_without_mutating_inputs() -> None:
+    raw = np.random.default_rng(12).integers(0, 256, size=(1280, 28, 28, 1), dtype=np.uint8)
+    expected_clean = raw.astype(np.float32) / 255.0
+    actual_clean = preprocess_images(raw)
+    np.testing.assert_array_equal(actual_clean, expected_clean)
+
+    clean = expected_clean.copy()
+    original = clean.copy()
+    rng = np.random.default_rng(123)
+    expected_noise = rng.normal(loc=0.0, scale=1.0, size=clean.shape).astype(np.float32)
+    expected_noisy = np.clip(clean + 0.4 * expected_noise, 0.0, 1.0)
+    actual_noisy = add_gaussian_noise(clean, noise_factor=0.4, seed=123)
+
+    np.testing.assert_array_equal(clean, original)
+    np.testing.assert_array_equal(actual_noisy, expected_noisy)
+
+
+def test_training_stream_matches_existing_split_and_noise_values(tmp_path: Path) -> None:
+    rng = np.random.default_rng(17)
+    cache_path = tmp_path / "mnist.npz"
+    np.savez_compressed(
+        cache_path,
+        x_train=rng.integers(0, 256, size=(100, 28, 28), dtype=np.uint8),
+        y_train=np.arange(100, dtype=np.uint8) % 10,
+        x_test=rng.integers(0, 256, size=(10, 28, 28), dtype=np.uint8),
+        y_test=np.arange(10, dtype=np.uint8),
+    )
+    full = prepare_noisy_dataset(
+        noise_factor=0.4,
+        val_split=0.2,
+        seed=17,
+        cache_path=cache_path,
+    )
+    raw_train, raw_val = load_raw_training_split(
+        val_split=0.2,
+        seed=17,
+        max_train_samples=12,
+        cache_path=cache_path,
+    )
+
+    streamed_train = list(iter_denoising_examples(raw_train, 0.4, 17 + 101))
+    streamed_val = list(iter_denoising_examples(raw_val, 0.4, 17 + 202))
+    np.testing.assert_array_equal(
+        np.stack([clean for _, clean in streamed_train]),
+        full.x_train_clean[:12],
+    )
+    np.testing.assert_array_equal(
+        np.stack([noisy for noisy, _ in streamed_train]),
+        full.x_train_noisy[:12],
+    )
+    np.testing.assert_array_equal(
+        np.stack([clean for _, clean in streamed_val]),
+        full.x_val_clean,
+    )
+    np.testing.assert_array_equal(
+        np.stack([noisy for noisy, _ in streamed_val]),
+        full.x_val_noisy,
+    )
+
+
+def test_dataset_summary_does_not_normalize_all_splits(monkeypatch) -> None:
+    def fail_if_splits_are_loaded(*args, **kwargs):
+        pytest.fail("Dataset metadata should not materialize normalized train and test splits")
+
+    monkeypatch.setattr("src.dataset.load_clean_splits", fail_if_splits_are_loaded)
+    summary = get_dataset_summary()
+
+    assert summary["train_samples"] == 54000
+    assert summary["val_samples"] == 6000
+    assert summary["test_samples"] == 10000
+    assert summary["image_height"] == summary["image_width"] == 28
 
 
 def test_noise_generation_reproducibility_and_clipping() -> None:

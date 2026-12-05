@@ -16,8 +16,8 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from backend import main as backend_main
-from backend.main import PROJECT_ROOT, app
+from src import train as train_module
+from backend.main import INFERENCE_BATCH_SIZE, PROJECT_ROOT, _predict, app, get_model
 
 
 @pytest.fixture(scope="module")
@@ -47,6 +47,22 @@ def test_health_and_cpu_model_status(client: TestClient) -> None:
     assert model.json()["input_shape"] == [None, 28, 28, 1]
     assert model.json()["output_shape"] == [None, 28, 28, 1]
     assert model.json()["parameters"] == 121537
+
+
+def test_batched_prediction_matches_keras_across_multiple_batches(client: TestClient) -> None:
+    images = np.random.default_rng(42).random(
+        (INFERENCE_BATCH_SIZE + 1, 28, 28, 1),
+        dtype=np.float32,
+    )
+    expected = get_model().predict(images, batch_size=256, verbose=0)
+
+    actual = _predict(images)
+
+    assert actual.shape == images.shape
+    assert actual.dtype == np.float32
+    assert float(actual.min()) >= 0.0
+    assert float(actual.max()) <= 1.0
+    np.testing.assert_allclose(actual, expected, rtol=1e-6, atol=1e-6)
 
 
 def test_production_frontend_and_assets_are_served(client: TestClient) -> None:
@@ -119,8 +135,12 @@ def test_training_job_endpoint_reports_progress_and_completion(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     completed = threading.Event()
+    allow_training_to_finish = threading.Event()
+    cached_model = get_model()
 
     def fake_training(**kwargs):
+        if not allow_training_to_finish.wait(timeout=5):
+            raise TimeoutError("Test did not release the training job.")
         kwargs["progress_fn"](1, kwargs["epochs"], {"loss": 0.08, "val_loss": 0.07})
         completed.set()
         return {
@@ -129,13 +149,44 @@ def test_training_job_endpoint_reports_progress_and_completion(
             "best_val_loss": 0.07,
         }
 
-    monkeypatch.setattr(backend_main, "train_denoising_autoencoder", fake_training)
+    monkeypatch.setattr(train_module, "train_denoising_autoencoder", fake_training)
     response = client.post(
         "/api/training",
         json={"epochs": 1, "train_samples": 10000},
     )
     assert response.status_code == 202
     job_id = response.json()["job_id"]
+    inference_responses = []
+    inference_started = threading.Event()
+
+    def request_inference() -> None:
+        inference_started.set()
+        inference_responses.append(
+            client.post(
+                "/api/reconstruct",
+                json={"index": 0, "sigma": 0.4, "digit_filter": None},
+            )
+        )
+
+    inference_thread = threading.Thread(
+        target=request_inference
+    )
+    inference_thread.start()
+    try:
+        assert inference_started.wait(timeout=5)
+        time.sleep(0.05)
+        assert inference_thread.is_alive()
+        competing_training = client.post(
+            "/api/training",
+            json={"epochs": 1, "train_samples": 10000},
+        )
+        assert competing_training.status_code == 409
+    finally:
+        allow_training_to_finish.set()
+    inference_thread.join(timeout=5)
+    assert not inference_thread.is_alive()
+    assert inference_responses[0].status_code == 200
+
     deadline = time.monotonic() + 5
     job = client.get(f"/api/training/{job_id}")
     while job.json()["status"] != "completed" and time.monotonic() < deadline:
@@ -147,3 +198,7 @@ def test_training_job_endpoint_reports_progress_and_completion(
     assert job.json()["progress_history"] == [
         {"epoch": 1, "training": 0.08, "validation": 0.07}
     ]
+    reloaded_model = get_model()
+    assert reloaded_model is not cached_model
+    assert get_model() is reloaded_model
+    assert _predict(np.zeros((1, 28, 28, 1), dtype=np.float32)).shape == (1, 28, 28, 1)

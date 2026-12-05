@@ -7,12 +7,10 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+import tensorflow as tf
 from tensorflow import keras
 
-from src.dataset import prepare_noisy_dataset
+from src.dataset import iter_denoising_examples, load_raw_training_split
 from src.model import DEFAULT_MODEL_PATH, build_denoising_autoencoder, save_autoencoder
 from src.utils import (
     DEFAULT_NOISE_FACTOR,
@@ -45,6 +43,11 @@ class ProgressCallback(keras.callbacks.Callback):
 
 def save_training_curve(history_dict: dict[str, list[float]], output_path: Path = DEFAULT_LOSS_PLOT_PATH) -> Path:
     """Generate and save training and validation MSE/MAE loss curves."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     epochs = list(range(1, len(history_dict["loss"]) + 1))
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
     fig.suptitle("Denoising Autoencoder Training & Validation Curves", fontsize=13, fontweight="bold")
@@ -91,15 +94,38 @@ def train_denoising_autoencoder(
     ensure_directories()
     set_seed(seed)
 
-    data = prepare_noisy_dataset(noise_factor=noise_factor, val_split=val_split, seed=seed)
-
-    x_train_noisy = data.x_train_noisy
-    x_train_clean = data.x_train_clean
-    if max_train_samples is not None and max_train_samples < len(x_train_clean):
-        x_train_noisy = x_train_noisy[:max_train_samples]
-        x_train_clean = x_train_clean[:max_train_samples]
+    train_images, validation_images = load_raw_training_split(
+        val_split=val_split,
+        seed=seed,
+        max_train_samples=max_train_samples,
+    )
 
     model = build_denoising_autoencoder(learning_rate=learning_rate)
+    image_signature = (
+        tf.TensorSpec(shape=(28, 28, 1), dtype=tf.float32),
+        tf.TensorSpec(shape=(28, 28, 1), dtype=tf.float32),
+    )
+
+    train_dataset = tf.data.Dataset.from_generator(
+        lambda: iter_denoising_examples(train_images, noise_factor, seed + 101),
+        output_signature=image_signature,
+    )
+    train_dataset = (
+        train_dataset
+        .shuffle(
+            buffer_size=min(len(train_images), 1024),
+            seed=seed,
+            reshuffle_each_iteration=True,
+        )
+        .batch(batch_size)
+        .repeat()
+        .prefetch(1)
+    )
+    validation_dataset = tf.data.Dataset.from_generator(
+        lambda: iter_denoising_examples(validation_images, noise_factor, seed + 202),
+        output_signature=image_signature,
+    )
+    validation_dataset = validation_dataset.batch(batch_size).repeat().prefetch(1)
 
     callbacks: list[keras.callbacks.Callback] = [
         keras.callbacks.EarlyStopping(
@@ -119,13 +145,13 @@ def train_denoising_autoencoder(
 
     start_time = time.perf_counter()
     history = model.fit(
-        x_train_noisy,
-        x_train_clean,
+        train_dataset,
         epochs=epochs,
-        batch_size=batch_size,
-        shuffle=True,
-        validation_data=(data.x_val_noisy, data.x_val_clean),
+        steps_per_epoch=(len(train_images) + batch_size - 1) // batch_size,
+        validation_data=validation_dataset,
+        validation_steps=(len(validation_images) + batch_size - 1) // batch_size,
         callbacks=callbacks,
+        shuffle=False,
         verbose=verbose,
     )
     elapsed_seconds = time.perf_counter() - start_time
@@ -143,8 +169,8 @@ def train_denoising_autoencoder(
         "noise_factor": float(noise_factor),
         "val_split": float(val_split),
         "seed": int(seed),
-        "train_samples": int(len(x_train_clean)),
-        "val_samples": int(len(data.x_val_clean)),
+        "train_samples": int(len(train_images)),
+        "val_samples": int(len(validation_images)),
         "total_parameters": int(model.count_params()),
         "training_time_seconds": round(float(elapsed_seconds), 2),
         "final_train_loss": float(history_dict["loss"][-1]),

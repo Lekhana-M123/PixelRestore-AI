@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import sqrt
 from pathlib import Path
+from typing import Iterator
 
 import numpy as np
 
 from src.utils import DATA_DIR, DEFAULT_NOISE_FACTOR, DEFAULT_SEED, ensure_directories
 
 MNIST_CACHE_PATH = DATA_DIR / "mnist.npz"
+NOISE_CHUNK_VALUES = 1_000_000
 
 
 @dataclass
@@ -56,12 +59,34 @@ def load_raw_mnist(cache_path: Path = MNIST_CACHE_PATH) -> tuple[tuple[np.ndarra
 
 def preprocess_images(images: np.ndarray) -> np.ndarray:
     """Normalize uint8 MNIST images to float32 in [0, 1] with shape (N, 28, 28, 1)."""
-    normalized = images.astype(np.float32) / 255.0
+    normalized = np.empty(images.shape, dtype=np.float32)
+    np.divide(images, np.float32(255.0), out=normalized, casting="unsafe")
+    np.clip(normalized, 0.0, 1.0, out=normalized)
     if normalized.ndim == 3:
         normalized = np.expand_dims(normalized, axis=-1)
     elif normalized.ndim == 2:
         normalized = normalized[np.newaxis, ..., np.newaxis]
-    return np.clip(normalized, 0.0, 1.0)
+    return normalized
+
+
+def _add_noise_with_rng(
+    clean_images: np.ndarray,
+    noise_factor: float,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    noisy_images = np.array(clean_images, dtype=np.float32, copy=True)
+    if noise_factor == 0.0:
+        np.clip(noisy_images, 0.0, 1.0, out=noisy_images)
+        return noisy_images
+
+    flat_noisy = noisy_images.reshape(-1)
+    for start in range(0, flat_noisy.size, NOISE_CHUNK_VALUES):
+        end = min(start + NOISE_CHUNK_VALUES, flat_noisy.size)
+        noise = rng.normal(loc=0.0, scale=1.0, size=end - start).astype(np.float32)
+        np.multiply(noise, noise_factor, out=noise)
+        np.add(flat_noisy[start:end], noise, out=flat_noisy[start:end])
+        np.clip(flat_noisy[start:end], 0.0, 1.0, out=flat_noisy[start:end])
+    return noisy_images
 
 
 def add_gaussian_noise(
@@ -76,14 +101,52 @@ def add_gaussian_noise(
     if noise_factor < 0.0:
         raise ValueError(f"noise_factor must be non-negative, got {noise_factor}")
 
-    clean_f32 = np.array(clean_images, dtype=np.float32, copy=True)
-    if noise_factor == 0.0:
-        return np.clip(clean_f32, 0.0, 1.0)
-
     rng = np.random.default_rng(seed)
-    gaussian_noise = rng.normal(loc=0.0, scale=1.0, size=clean_f32.shape).astype(np.float32)
-    noisy_images = clean_f32 + float(noise_factor) * gaussian_noise
-    return np.clip(noisy_images, 0.0, 1.0).astype(np.float32)
+    return _add_noise_with_rng(clean_images, float(noise_factor), rng)
+
+
+def load_raw_training_split(
+    val_split: float = 0.1,
+    seed: int = DEFAULT_SEED,
+    max_train_samples: int | None = None,
+    cache_path: Path = MNIST_CACHE_PATH,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Load only the selected raw training and validation images, without test images."""
+    if not (0.0 < val_split < 0.5):
+        raise ValueError(f"val_split must be between 0 and 0.5, got {val_split}")
+
+    ensure_directories()
+    if cache_path.exists():
+        with np.load(cache_path) as data:
+            raw_train = data["x_train"]
+    else:
+        (raw_train, _), _ = load_raw_mnist(cache_path=cache_path)
+
+    indices = np.random.default_rng(seed).permutation(len(raw_train))
+    val_size = int(len(raw_train) * val_split)
+    val_indices = indices[:val_size]
+    train_indices = indices[val_size:]
+    if max_train_samples is not None:
+        if max_train_samples < 1:
+            raise ValueError("max_train_samples must be positive")
+        train_indices = train_indices[:max_train_samples]
+
+    return raw_train[train_indices], raw_train[val_indices]
+
+
+def iter_denoising_examples(
+    raw_images: np.ndarray,
+    noise_factor: float,
+    seed: int,
+) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    """Yield fixed-seed noisy/clean examples without materializing full float32 datasets."""
+    if noise_factor < 0.0:
+        raise ValueError(f"noise_factor must be non-negative, got {noise_factor}")
+    rng = np.random.default_rng(seed)
+    for raw_image in raw_images:
+        clean = preprocess_images(raw_image)[0]
+        noisy = _add_noise_with_rng(clean, noise_factor, rng)
+        yield noisy, clean
 
 
 def load_clean_splits(
@@ -181,23 +244,50 @@ def prepare_noisy_dataset(
 
 
 def get_dataset_summary(cache_path: Path = MNIST_CACHE_PATH, val_split: float = 0.1) -> dict[str, int | float | str]:
-    """Return actual measured statistics of the MNIST dataset splits."""
-    x_train_clean, y_train, x_val_clean, y_val, x_test_clean, y_test = load_clean_splits(
-        val_split=val_split,
-        cache_path=cache_path,
-    )
+    """Return dataset statistics without normalizing or retaining full image splits."""
+    if not (0.0 < val_split < 0.5):
+        raise ValueError(f"val_split must be between 0 and 0.5, got {val_split}")
+
+    ensure_directories()
+    if cache_path.exists():
+        with np.load(cache_path) as data:
+            raw_train = data["x_train"]
+            y_test = data["y_test"]
+    else:
+        (raw_train, _), (_, y_test) = load_raw_mnist(cache_path=cache_path)
+
+    indices = np.random.default_rng(DEFAULT_SEED).permutation(len(raw_train))
+    val_size = int(len(raw_train) * val_split)
+    train_indices = indices[val_size:]
+    pixel_count = len(train_indices) * raw_train.shape[1] * raw_train.shape[2]
+    pixel_sum = 0.0
+    squared_pixel_sum = 0.0
+    min_pixel_value = 255
+    max_pixel_value = 0
+
+    for start in range(0, len(train_indices), 4096):
+        chunk = raw_train[train_indices[start : start + 4096]]
+        pixel_sum += float(np.sum(chunk, dtype=np.float64))
+        squared_pixel_sum += float(
+            np.sum(np.square(chunk, dtype=np.uint32), dtype=np.float64)
+        )
+        min_pixel_value = min(min_pixel_value, int(chunk.min()))
+        max_pixel_value = max(max_pixel_value, int(chunk.max()))
+
+    raw_mean = pixel_sum / pixel_count
+    raw_variance = max(0.0, squared_pixel_sum / pixel_count - raw_mean**2)
     return {
         "dataset_name": "Official MNIST Handwritten Digits",
-        "image_height": int(x_train_clean.shape[1]),
-        "image_width": int(x_train_clean.shape[2]),
-        "channels": int(x_train_clean.shape[3]),
-        "train_samples": int(len(x_train_clean)),
-        "val_samples": int(len(x_val_clean)),
-        "test_samples": int(len(x_test_clean)),
-        "total_samples": int(len(x_train_clean) + len(x_val_clean) + len(x_test_clean)),
+        "image_height": int(raw_train.shape[1]),
+        "image_width": int(raw_train.shape[2]),
+        "channels": 1,
+        "train_samples": int(len(train_indices)),
+        "val_samples": int(val_size),
+        "test_samples": int(len(y_test)),
+        "total_samples": int(len(raw_train) + len(y_test)),
         "num_classes": int(len(np.unique(y_test))),
-        "min_pixel_value": float(x_train_clean.min()),
-        "max_pixel_value": float(x_train_clean.max()),
-        "mean_pixel_value": float(x_train_clean.mean()),
-        "std_pixel_value": float(x_train_clean.std()),
+        "min_pixel_value": float(min_pixel_value / 255.0),
+        "max_pixel_value": float(max_pixel_value / 255.0),
+        "mean_pixel_value": float(raw_mean / 255.0),
+        "std_pixel_value": float(sqrt(raw_variance) / 255.0),
     }
