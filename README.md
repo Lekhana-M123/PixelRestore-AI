@@ -2,7 +2,7 @@
 
 **Intelligent Image Reconstruction Studio**
 
-PixelRestore AI is an interactive Streamlit application for restoring MNIST digit images corrupted by additive Gaussian noise. It uses a convolutional denoising autoencoder (CDAE) built with TensorFlow/Keras. This repository contains the application, source code, trained checkpoints, MNIST data cache, recorded training histories, evaluation/experiment data, and generated visualizations.
+PixelRestore AI restores MNIST digit images corrupted by additive Gaussian noise with the existing convolutional denoising autoencoder (CDAE). The production application uses a React/Vite frontend served by FastAPI, with TensorFlow CPU inference. The original Streamlit application remains in `app.py` for local reference and development. Both interfaces reuse the same model, preprocessing, dataset, and saved research results.
 
 ## Features
 
@@ -13,7 +13,7 @@ PixelRestore AI is an interactive Streamlit application for restoring MNIST digi
 - **Experiments:** examine noise-level sweeps and cross-noise training/evaluation comparisons.
 - **About:** pipeline information, system checks, and command-line references.
 
-The existing application layout and behavior are documented here; this preparation does not change them.
+The React application retains the original six sections and horizontal navigation: Studio, Reconstruction, Model Lab, Performance, Experiments, and About. It keeps the original warm-white/navy/coral/sky styling and the existing interactions, comparisons, metric displays, charts, data tables, and custom training workflow. There is no upload control in the original application; restoration uses the held-out MNIST test set.
 
 ## B1 project objective
 
@@ -21,13 +21,14 @@ The project objective is to demonstrate an end-to-end image-restoration workflow
 
 ## Technology
 
-- Python
-- Streamlit
-- TensorFlow / Keras
-- NumPy, pandas, Matplotlib, scikit-image, Altair, and Pillow
-- pytest for automated tests
+- React and Vite frontend with Recharts
+- FastAPI and Uvicorn backend
+- TensorFlow/Keras on CPU in the production container
+- Existing NumPy, pandas, Matplotlib, scikit-image, and Pillow research stack
+- Streamlit retained for the original application
+- pytest and Node's built-in test runner
 
-Dependency minimums are listed in [requirements.txt](requirements.txt).
+Python dependencies are listed in [requirements.txt](requirements.txt); frontend dependencies and the reproducible lockfile are in `frontend/`.
 
 ## Model architecture
 
@@ -102,19 +103,60 @@ A second experiment compares models trained at `sigma = 0.2`, `0.4`, and `0.6` o
 
 The underlying evaluation and experiment values are retained in JSON/CSV files in `results/`; the figures in that directory are the corresponding generated visualizations.
 
-## Installation and execution
+## Local development
 
-Run these commands from the project root in PowerShell:
+Run the API from the project root in PowerShell:
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-streamlit run app.py
+$env:CUDA_VISIBLE_DEVICES = "-1"
+python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The checked-in MNIST cache and trained checkpoints are used by the app. To run evaluation, regenerate the noise experiments, or run the tests:
+The Vite development server proxies `/api` requests to that API. In a second terminal:
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+Open the Vite URL it prints (normally `http://127.0.0.1:5173`). To run the original Streamlit interface instead, use `streamlit run app.py` from the project root.
+
+## Production and Render
+
+The single-service deployment uses the root [Dockerfile](Dockerfile). Its Node build stage runs `npm ci` and `npm run build`; its Python runtime installs `requirements.txt`, copies the built React assets, and starts Uvicorn. TensorFlow is CPU-only, `CUDA_VISIBLE_DEVICES=-1` is set before Python imports TensorFlow, and Uvicorn binds to `0.0.0.0` and Render's injected `PORT` (falling back to `10000` for local runs). The `/api/health` endpoint is configured as the Render health check in [render.yaml](render.yaml).
+
+For a local production-mode check:
+
+```powershell
+docker build -t pixelrestore-ai .
+docker run --rm -p 10000:10000 -e PORT=10000 -e CUDA_VISIBLE_DEVICES=-1 pixelrestore-ai
+```
+
+Open `http://localhost:10000`; check `http://localhost:10000/api/health` for service health. The same image's Dockerfile is the Render build configuration; the container start command is:
+
+```text
+sh -c "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-10000}"
+```
+
+To deploy, push the repository (including `frontend/package-lock.json`, the trained checkpoints, and `data/mnist.npz`) to the connected Git branch, create/update the Render service from the Blueprint in `render.yaml`, and trigger a deploy. Render builds the Dockerfile and supplies its public URL when the service is live. Check the build logs, `/api/health`, and the frontend/API logs after deployment. No live Render deployment is claimed by local tests.
+
+## API endpoints
+
+- `GET /api/health` — health and model-cache status.
+- `GET /api/model/status` — loaded model shape, architecture, and recorded training information.
+- `GET /api/bootstrap` — page data, saved evaluation/experiment records, and held-out labels.
+- `GET /api/dataset/summary` — dataset partition summary.
+- `POST /api/reconstruct` and `POST /api/reconstruct/batch` — single/batched MNIST restoration and metrics.
+- `GET /api/experiments/progression?digit=3` — restored comparison images across saved noise levels.
+- `GET /api/performance/distributions` — metric distributions calculated with the existing evaluation functions.
+- `POST /api/training` and `GET /api/training/{job_id}` — start and inspect a custom training job.
+
+The checked-in MNIST cache and trained checkpoints are used by the app. To run evaluation, regenerate the noise experiments, or run tests:
 
 ```powershell
 python -m src.evaluate
@@ -124,29 +166,27 @@ python -m pytest -v
 
 Evaluation and experiment commands regenerate files in `results/`; the experiment command may also train comparison checkpoints if they are missing.
 
-## Render deployment
-
-The root `render.yaml` configures a Python web service that installs `requirements.txt`, forces TensorFlow CPU execution before the app imports TensorFlow, starts Streamlit on `0.0.0.0` using Render's injected `$PORT`, and checks Streamlit's `/_stcore/health` endpoint. Create or update the Render service from this Blueprint, then deploy the repository. If configuring the existing service in the Render dashboard instead, use this start command and set `CUDA_VISIBLE_DEVICES=-1` in its environment:
-
-```text
-python -m streamlit run app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true
-```
-
-Keep the trained checkpoints and MNIST cache in the repository (or otherwise available at their expected project paths); the deployed application expects the artifacts under `models/` and `data/`.
-
 ## Project structure
 
 ```text
 .
 ├── .gitignore
+├── backend/
+│   └── main.py
 ├── .streamlit/
 │   └── config.toml
 ├── app.py
+├── Dockerfile
 ├── data/
 │   └── mnist.npz
 ├── experiments/
 │   ├── __init__.py
 │   └── run_experiments.py
+├── frontend/
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── index.html
+│   └── src/
 ├── models/
 │   ├── dae_sigma_02.keras
 │   ├── dae_sigma_06.keras
