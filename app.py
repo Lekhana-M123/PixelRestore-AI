@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import logging
+import os
+
+os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+
 import base64
 import io
 from pathlib import Path
@@ -44,6 +49,9 @@ from src.utils import (
     RESULTS_DIR,
     load_json,
 )
+
+logger = logging.getLogger(__name__)
+logger.info("PixelRestore AI configured for CPU inference (CUDA_VISIBLE_DEVICES=-1).")
 
 # ---------------------------------------------------------------------------
 # Page Configuration & Warm-White / Deep-Navy / Coral-Red / Sky-Blue Palette
@@ -804,6 +812,7 @@ def get_active_model() -> tuple[Any, bool, str | None]:
             return cached_load_model(str(DEFAULT_MODEL_PATH), mtime), True, None
         return None, False, f"Trained model file not found at: {DEFAULT_MODEL_PATH}"
     except Exception as exc:  # pragma: no cover - defensive runtime safeguard
+        logger.exception("Failed to load model checkpoint from %s", DEFAULT_MODEL_PATH)
         return None, False, f"Failed to load saved model checkpoint: {exc}"
 
 
@@ -1380,6 +1389,7 @@ def render_model_lab(model, is_trained: bool) -> None:
                 f"Completed in {record['training_time_seconds']:.1f}s · Best Validation MSE: {record['best_val_loss']:.6f} · Saved to `{save_path.name}`."
             )
         except Exception as exc:
+            logger.exception("Model training failed")
             st.error(f"Model training encountered an error: {exc}")
 
 
@@ -1818,6 +1828,7 @@ def main() -> None:
         elif section == "About":
             render_about(model)
     except Exception as exc:
+        logger.exception("An error occurred while rendering section %s", section)
         st.error(f"An error occurred while rendering {section}: {exc}")
 
 

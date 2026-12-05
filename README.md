@@ -126,7 +126,7 @@ Evaluation and experiment commands regenerate files in `results/`; the experimen
 
 ## Render deployment
 
-The root `render.yaml` configures a Python web service that installs `requirements.txt`, starts Streamlit on `0.0.0.0` using Render's injected `$PORT`, and checks Streamlit's `/_stcore/health` endpoint. Create or update the Render service from this Blueprint, then deploy the repository. If configuring the existing service in the Render dashboard instead, use this start command:
+The root `render.yaml` configures a Python web service that installs `requirements.txt`, forces TensorFlow CPU execution before the app imports TensorFlow, starts Streamlit on `0.0.0.0` using Render's injected `$PORT`, and checks Streamlit's `/_stcore/health` endpoint. Create or update the Render service from this Blueprint, then deploy the repository. If configuring the existing service in the Render dashboard instead, use this start command and set `CUDA_VISIBLE_DEVICES=-1` in its environment:
 
 ```text
 python -m streamlit run app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true
