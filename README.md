@@ -124,6 +124,16 @@ python -m pytest -v
 
 Evaluation and experiment commands regenerate files in `results/`; the experiment command may also train comparison checkpoints if they are missing.
 
+## Render deployment
+
+The root `render.yaml` configures a Python web service that installs `requirements.txt`, starts Streamlit on `0.0.0.0` using Render's injected `$PORT`, and checks Streamlit's `/_stcore/health` endpoint. Create or update the Render service from this Blueprint, then deploy the repository. If configuring the existing service in the Render dashboard instead, use this start command:
+
+```text
+python -m streamlit run app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true
+```
+
+Keep the trained checkpoints and MNIST cache in the repository (or otherwise available at their expected project paths); the deployed application expects the artifacts under `models/` and `data/`.
+
 ## Project structure
 
 ```text

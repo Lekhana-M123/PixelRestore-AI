@@ -20,7 +20,7 @@ from src.dataset import (
     MNIST_CACHE_PATH,
     add_gaussian_noise,
     get_dataset_summary,
-    load_clean_splits,
+    load_test_split,
     resolve_test_index,
 )
 from src.evaluate import (
@@ -781,9 +781,8 @@ def build_strip_figure(
 # Cached Data & Model Loaders with Explicit Error Resilience
 # ---------------------------------------------------------------------------
 @st.cache_data(show_spinner=False)
-def cached_test_split(seed: int = DEFAULT_SEED) -> tuple[np.ndarray, np.ndarray]:
-    _, _, _, _, x_test_clean, y_test = load_clean_splits(seed=seed)
-    return x_test_clean, y_test
+def cached_test_split() -> tuple[np.ndarray, np.ndarray]:
+    return load_test_split()
 
 
 @st.cache_data(show_spinner=False)

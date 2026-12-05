@@ -115,6 +115,19 @@ def load_clean_splits(
     return x_train_clean, y_train, x_val_clean, y_val, x_test_clean, y_test
 
 
+def load_test_split(cache_path: Path = MNIST_CACHE_PATH) -> tuple[np.ndarray, np.ndarray]:
+    """Load and normalize only the held-out test images and labels."""
+    ensure_directories()
+    if cache_path.exists():
+        with np.load(cache_path) as data:
+            x_test = data["x_test"]
+            y_test = data["y_test"]
+    else:
+        _, (x_test, y_test) = load_raw_mnist(cache_path=cache_path)
+
+    return preprocess_images(x_test), y_test
+
+
 def resolve_test_index(index: int, labels: np.ndarray, digit_filter: int | None = None) -> int:
     """Resolve a global test-set index, selecting the nearest matching index when filtered."""
     labels = np.asarray(labels)

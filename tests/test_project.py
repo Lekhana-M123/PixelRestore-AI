@@ -14,6 +14,7 @@ from src.dataset import (
     add_gaussian_noise,
     load_clean_splits,
     load_raw_mnist,
+    load_test_split,
     prepare_noisy_dataset,
     resolve_test_index,
 )
@@ -77,6 +78,31 @@ def test_missing_mnist_cache_downloads_and_is_reused(monkeypatch, tmp_path: Path
     cached_read = load_raw_mnist(cache_path=cache_path)
     np.testing.assert_array_equal(cached_read[0][1], train_labels)
     np.testing.assert_array_equal(cached_read[1][0], test_images)
+
+
+def test_test_split_loads_cached_test_arrays_without_loading_training_data(monkeypatch, tmp_path: Path) -> None:
+    """Verify app test-set reads avoid loading and preprocessing the training split."""
+    cache_path = tmp_path / "mnist.npz"
+    test_images = np.arange(2 * 28 * 28, dtype=np.uint8).reshape(2, 28, 28)
+    test_labels = np.array([3, 7], dtype=np.uint8)
+    np.savez_compressed(
+        cache_path,
+        x_train=np.zeros((60000, 28, 28), dtype=np.uint8),
+        y_train=np.zeros(60000, dtype=np.uint8),
+        x_test=test_images,
+        y_test=test_labels,
+    )
+
+    def fail_if_full_dataset_loaded(*args, **kwargs):
+        pytest.fail("A cached test split should not load the complete training dataset")
+
+    monkeypatch.setattr("src.dataset.load_raw_mnist", fail_if_full_dataset_loaded)
+    images, labels = load_test_split(cache_path=cache_path)
+
+    assert images.shape == (2, 28, 28, 1)
+    assert images.dtype == np.float32
+    np.testing.assert_allclose(images[..., 0], test_images.astype(np.float32) / 255.0)
+    np.testing.assert_array_equal(labels, test_labels)
 
 
 def test_noise_generation_reproducibility_and_clipping() -> None:
